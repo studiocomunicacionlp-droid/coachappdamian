@@ -549,6 +549,7 @@ body{touch-action:pan-y pinch-zoom}
 @media (max-width:820px){input,select,textarea{font-size:16px!important}}
 .seg.six{grid-template-columns:repeat(3,minmax(0,1fr));border-radius:24px}
 .seg.six button{position:relative}
+.seg.six .matbtn{grid-column:1/-1;color:var(--y);font-weight:700}.seg.six .matbtn.on{color:var(--ink)}
 .ndot{position:absolute;top:7px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--hot)}
 .seg.six button.on .ndot{background:var(--ink)}
 .tseg{align-self:flex-start;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -571,6 +572,7 @@ body{touch-action:pan-y pinch-zoom}
 .rw{background:var(--s1);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;border:1px solid transparent}
 .rw.won{border-color:color-mix(in srgb,var(--y) 55%,transparent);background:color-mix(in srgb,var(--y) 6%,var(--s1))}
 .rw-p{font-weight:700;font-size:17px;line-height:1.25}
+.doc{display:flex;align-items:center;gap:14px;background:var(--s2);border:1px solid var(--line);border-radius:18px;padding:12px 16px;color:var(--fg);text-decoration:none}.doc:hover{border-color:var(--y)}.doc b{display:block;font-size:16px}.doc small{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.doc>span:nth-child(2){flex:1}.doci{flex:0 0 auto;display:grid;place-items:center;min-width:52px;height:52px;padding:0 6px;border-radius:14px;background:var(--y);color:var(--ink);font-weight:800;font-size:12px;letter-spacing:.04em}
 .mind h3{font-family:var(--body);text-transform:none;font-weight:700;font-size:19px;line-height:1.2}
 #lf{max-width:460px;width:100%;justify-self:end}
 @media (max-width:820px){#lf{justify-self:stretch;max-width:none}}
@@ -686,7 +688,7 @@ function defaultTemplates(){return [
 
 /* ===== datos en Netlify: se cargan del servidor y cada cambio se guarda solo ===== */
 let ME=null,NEEDS_SETUP=false;
-let db={students:[],templates:[],content:{id:'main',mind:[],rewards:[]}},snap=clone(db);
+let db={students:[],templates:[],content:{id:'main',mind:[],rewards:[],material:[]}},snap=clone(db);
 async function API(path,opt={}){
   const method=opt.method||(opt.body?'POST':'GET');
   // las lecturas se reintentan solas si el servidor falla un instante
@@ -961,6 +963,7 @@ function student(){
   if(S.stab==='comida')return spLocked(s,'comida')?lockedView(s,spFor('comida')):studentFood(s);
   if(S.stab==='mente')return spLocked(s,'mente')?lockedView(s,spFor('mente')):studentMind(s);
   if(S.stab==='premios')return studentRewards(s);
+  if(S.stab==='material')return studentMat(s);
   S.view==='day'?studentDay():studentHome();
 }
 function remindCard(s){
@@ -1231,8 +1234,8 @@ function stopRest(){clearInterval(R.iv);R.iv=null;$('#rest').classList.remove('s
 function tick(){$('#rest-t').textContent=Math.floor(R.left/60)+':'+pad(R.left%60);$('#rest-bar').style.width=(R.left/R.dur*100)+'%'}
 $('#rest-skip').onclick=stopRest;
 $$('[data-r]').forEach(b=>b.onclick=()=>{R.dur=+b.dataset.r;startRest()});
-function secNav(){const s=stu(),nm=s?mindNew(s):0,nw=s?CT().rewards.filter(r=>{const x=rStat(s,r);return x.won&&!x.given}).length:0;
-  return `<div class="seg full six" role="tablist" aria-label="Secciones">${[['rutina','Rutina'],['comida','Comida'],['mente','Mentalidad',nm],['premios','Premios',nw],['prog','Progreso'],['med','Medidas']].map(([k,n,d])=>{const lk=s&&spLocked(s,k);return `<button data-sec="${k}" class="${S.stab===k?'on':''}" role="tab" aria-selected="${S.stab===k}">${lk?'🔒 ':''}${n}${d&&!lk?'<i class="ndot"></i>':''}</button>`}).join('')}</div>`}
+function secNav(){const s=stu(),nt=s?matNew(s):0,nm=s?mindNew(s):0,nw=s?CT().rewards.filter(r=>{const x=rStat(s,r);return x.won&&!x.given}).length:0;
+  return `<div class="seg full six" role="tablist" aria-label="Secciones"><button data-sec="material" class="matbtn ${S.stab==='material'?'on':''}" role="tab" aria-selected="${S.stab==='material'}">📚 Material: Mindset y Nutrición${nt?'<i class="ndot"></i>':''}</button>${[['rutina','Rutina'],['comida','Comida'],['mente','Mentalidad',nm],['premios','Premios',nw],['prog','Progreso'],['med','Medidas']].map(([k,n,d])=>{const lk=s&&spLocked(s,k);return `<button data-sec="${k}" class="${S.stab===k?'on':''}" role="tab" aria-selected="${S.stab===k}">${lk?'🔒 ':''}${n}${d&&!lk?'<i class="ndot"></i>':''}</button>`}).join('')}</div>`}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-sec]');if(!b)return;S.stab=b.dataset.sec;S.view='home';stopRest();render();scrollTo(0,0)});
 function goBack(fallback){if(NAV.length>1){history.back()}else{fallback();render();scrollTo(0,0)}}
 function backBar(label){return `<div class="row sp"><button class="btn sm ghost" id="back">${ICON.back}${label}</button></div>`}
@@ -1240,21 +1243,21 @@ function backBar(label){return `<div class="row sp"><button class="btn sm ghost"
 const NAV=[];
 function hashFor(){
   if(!S.role)return '';
-  if(S.role==='alumno'){if(S.stab==='prog')return 'progreso';if(S.stab==='med')return 'medidas';if(S.stab==='comida')return 'comida';if(S.stab==='mente')return 'mentalidad';if(S.stab==='premios')return 'premios';return S.view==='day'?`dia-${S.week+1}-${S.day+1}`:'rutina'}
+  if(S.role==='alumno'){if(S.stab==='prog')return 'progreso';if(S.stab==='med')return 'medidas';if(S.stab==='comida')return 'comida';if(S.stab==='mente')return 'mentalidad';if(S.stab==='premios')return 'premios';if(S.stab==='material')return 'material';return S.view==='day'?`dia-${S.week+1}-${S.day+1}`:'rutina'}
   if(S.view==='tpl')return 'plantilla-'+S.tid;
   if(S.view==='student')return `alumno-${S.sid}-${S.tab}`;
-  return ['plantillas','mentalidad','premios','summer'].includes(S.ttab)?S.ttab:'alumnos';
+  return ['plantillas','mentalidad','material','premios','summer'].includes(S.ttab)?S.ttab:'alumnos';
 }
 function applyHash(h){
   let m;
   if(!ME)return;
   if(ME.role==='alumno'){
     S.role='alumno';S.sid=ME.sid;const s=stu();if(!s)return;
-    S.stab={progreso:'prog',medidas:'med',comida:'comida',mentalidad:'mente',premios:'premios'}[h]||'rutina';S.view='home';
+    S.stab={progreso:'prog',medidas:'med',comida:'comida',mentalidad:'mente',premios:'premios',material:'material'}[h]||'rutina';S.view='home';
     if((m=h.match(/^dia-(\d+)-(\d+)$/))){S.week=Math.max(0,Math.min(+m[1]-1,s.plan.length-1));S.day=Math.max(0,Math.min(+m[2]-1,s.plan[S.week].days.length-1));S.view='day'}
     return}
   S.role='profe';
-  if(['alumnos','plantillas','mentalidad','premios','summer'].includes(h)){S.view='list';S.ttab=h;return}
+  if(['alumnos','plantillas','mentalidad','material','premios','summer'].includes(h)){S.view='list';S.ttab=h;return}
   if((m=h.match(/^alumno-([A-Za-z0-9_-]+)-(plan|comida|prog|med|pagos|data)$/))&&db.students.find(x=>x.id===m[1])){const was=S.sid;S.view='student';S.sid=m[1];S.tab=m[2];if(was!==m[1]){S.week=curWeek(stu());S.day=0}return}
   if((m=h.match(/^plantilla-([A-Za-z0-9_-]+)$/))&&db.templates.find(x=>x.id===m[1])){S.view='tpl';S.tid=m[1];return}
   S.view='list';S.ttab='alumnos';
@@ -1263,8 +1266,8 @@ function syncHash(){const h=hashFor();if(location.hash.slice(1)!==h){if(NAV.at(-
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h===hashFor())return;if(NAV.at(-2)===h)NAV.pop();else NAV.push(h);stopRest();applyHash(h);render();scrollTo(0,0)});
 
 /* ================= MENTALIDAD · ALIMENTACIÓN · PREMIOS ================= */
-const CT=()=>db.content||(db.content={id:'main',mind:[],rewards:[]});
-function normData(d){d.students=d.students||[];d.templates=d.templates||[];const c=d.content||{};d.content={id:'main',...c,mind:c.mind||[],rewards:c.rewards||[]};return d}
+const CT=()=>db.content||(db.content={id:'main',mind:[],rewards:[],material:[]});
+function normData(d){d.students=d.students||[];d.templates=d.templates||[];const c=d.content||{};d.content={id:'main',...c,mind:c.mind||[],rewards:c.rewards||[],material:c.material||[]};return d}
 const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);return m?m[1]:null};
 const nl=t=>esc(t).replace(/\n/g,'<br>');
 const linkify=t=>nl(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--y)">$1</a>');
@@ -1316,6 +1319,90 @@ function studentMind(s){
   bindMind(false);
   const last=CT().mind.map(m=>m.date||'').sort().at(-1);
   if(last&&(s.seen?.mind||'')<last){(s.seen||(s.seen={})).mind=last;save()}
+}
+
+/* --- material: mindset y nutrición para TODOS (alumnos y Summer) desde el día 1; no es premio --- */
+const MCATS={mindset:['Mindset','Hábitos, motivación, cabeza'],nutri:['Nutrición','Consejos para comer mejor']};
+const MKINDS=[['link','Link de Drive'],['pdf','Subir PDF'],['video','Video de YouTube'],['text','Texto']];
+const MT=()=>CT().material||(CT().material=[]);
+const matList=cat=>MT().filter(m=>!cat||m.cat===cat).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||0);
+function matNew(s){const seen=s?.seen?.material||'';return MT().filter(m=>(m.date||'')>seen).length}
+const isDrive=u=>/^https:\/\/(drive|docs)\.google\.com\//.test(u||'');
+function matItem(m,profe){
+  const id=ytId(m.url),k=m.type;
+  const doc=(tag,t,sub)=>`<a class="doc" href="${esc(m.url)}" target="_blank" rel="noopener"><span class="doci">${tag}</span><span style="min-width:0"><b>${t}</b><small>${esc(sub)}</small></span><span class="cta-a">→</span></a>`;
+  const media=k==='video'?(id?(S.open['yt-'+m.id]?`<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${esc(m.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`
+      :`<button class="yt" data-yt="${m.id}" aria-label="Ver video ${esc(m.title)}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><span class="ytp">${ICON.play}</span></button>`)
+    :doc('VIDEO','Ver video',m.url.replace(/^https?:\/\//,'').slice(0,48)))
+    :k==='pdf'?doc('PDF','Abrir PDF',m.fname||'Documento')
+    :k==='link'?doc(isDrive(m.url)?'DRIVE':'LINK',isDrive(m.url)?'Abrir en Drive':'Abrir link',m.url.replace(/^https?:\/\//,'').slice(0,48)):'';
+  const kl={video:'Video',pdf:'PDF',link:isDrive(m.url)?'Drive':'Link',text:'Para leer'}[k]||'Para leer';
+  return `<article class="card stack mind" style="gap:12px">
+    <div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><span class="lbl ${k==='text'?'':'y'}">${profe?esc(MCATS[m.cat]?.[0]||'')+' · ':''}${kl} · ${fdate((m.date||'').slice(0,10))}</span><h3 style="margin-top:6px">${esc(m.title)}</h3></div>
+      ${profe?`<button class="btn sm ghost warn" data-mtx="${m.id}" aria-label="Borrar">${ICON.x}</button>`:''}</div>
+    ${media}${m.text?`<p style="margin:0;line-height:1.55">${linkify(m.text)}</p>`:''}
+  </article>`;
+}
+function matHTML(profe){
+  const cat=profe?(S.open.mtf??''):(S.mcat||'mindset'),list=matList(cat);
+  const f=S.open.mtform,fcat=S.open.mtcat||'mindset';
+  const tabs=(pre,cur,opts)=>`<div class="seg" role="tablist" style="align-self:flex-start;flex-wrap:wrap">${opts.map(([k,n])=>`<button data-${pre}="${k}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div>`;
+  return `<div class="stack" style="gap:22px">
+    <div class="stack" style="gap:8px"><span class="lbl y">${profe?'Lo ven todos desde el primer día: alumnos y Summer':'De tu profe para vos'}</span><h1 ${profe?'style="font-size:clamp(48px,9vw,88px)"':''}>Material</h1>
+      ${profe?'<p class="mute" style="margin:0;max-width:560px">Mindset y nutrición para todos los que usan la app. No es un premio: lo ven apenas entran.</p>':''}</div>
+    ${profe?`<div class="row"><button class="btn y" id="mt-new">${ICON.plus}${f?'Cerrar':'Subir material'}</button></div>
+      ${f?`<div class="drawer stack">
+        <div class="field"><label>1. ¿De qué es?</label>${tabs('mtc',fcat,Object.entries(MCATS).map(([k,[n]])=>[k,n]))}</div>
+        <div class="field"><label>2. ¿Qué vas a subir?</label>${tabs('mtk',f,MKINDS)}</div>
+        <div class="field"><label for="mt-title">3. Título</label><input id="mt-title" value="${esc(S.open.mtdraft||'')}" placeholder="${fcat==='nutri'?'Ej: Qué comer antes de entrenar':'Ej: La disciplina le gana a la motivación'}"></div>
+        ${f==='video'?'<div class="field"><label for="mt-url">4. Link de YouTube</label><input id="mt-url" inputmode="url" placeholder="https://youtube.com/..."></div>':''}
+        ${f==='link'?`<div class="field"><label for="mt-url">4. Link de Google Drive (o de otra página)</label><input id="mt-url" inputmode="url" placeholder="https://drive.google.com/..."></div>
+          <p class="note" style="margin:0;color:var(--fg)">En Drive: tocá <b>Compartir</b> → en “Acceso general” elegí <b>Cualquier persona con el enlace</b> → <b>Copiar enlace</b>. Si no, no lo van a poder abrir.</p>`:''}
+        ${f==='pdf'?`<label class="filein" for="mt-file">${ICON.up}<span>${S.open.mtpdf?esc(S.open.mtpdf.name)+' · listo. Tocá para cambiarlo':'4. Elegí el PDF (hasta 4 MB)'}</span><input id="mt-file" type="file" accept="application/pdf,.pdf"></label>`:''}
+        <div class="field"><label for="mt-text">${f==='text'?'4. Texto':'Comentario (opcional)'}</label><textarea id="mt-text" rows="${f==='text'?7:3}" placeholder="${f==='text'?'Escribí acá…':'Para qué sirve, cuándo leerlo…'}"></textarea></div>
+        <div class="row"><button class="btn y" id="mt-save">Publicar para todos</button></div></div>`:''}`:''}
+    ${profe?tabs('mtf',cat,[['','Todo ('+matList('').length+')'],['mindset','Mindset ('+matList('mindset').length+')'],['nutri','Nutrición ('+matList('nutri').length+')']]):tabs('mts',cat,Object.entries(MCATS).map(([k,[n]])=>[k,n]))}
+    ${list.length?`<div class="stack" style="gap:12px">${list.map(m=>matItem(m,profe)).join('')}</div>`
+      :`<p class="mute" style="margin:0">${profe?'Todavía no hay material acá. Tocá “Subir material”.':'Tu profe todavía no subió material de '+esc(MCATS[cat][0].toLowerCase())+'. Cuando lo haga, aparece acá.'}</p>`}
+  </div>`;
+}
+function bindMat(profe){
+  $$('[data-yt]').forEach(b=>b.onclick=()=>{S.open['yt-'+b.dataset.yt]=true;render()});
+  $$('[data-mts]').forEach(b=>b.onclick=()=>{S.mcat=b.dataset.mts;render()});
+  if(!profe)return;
+  const keep=()=>{const t=$('#mt-title');if(t)S.open.mtdraft=t.value};
+  $('#mt-new').onclick=()=>{S.open.mtform=S.open.mtform?null:'link';S.open.mtpdf=null;S.open.mtdraft='';render()};
+  $$('[data-mtk]').forEach(b=>b.onclick=()=>{keep();S.open.mtform=b.dataset.mtk;render()});
+  $$('[data-mtc]').forEach(b=>b.onclick=()=>{keep();S.open.mtcat=b.dataset.mtc;render()});
+  $$('[data-mtf]').forEach(b=>b.onclick=()=>{S.open.mtf=b.dataset.mtf;render()});
+  const fi=$('#mt-file');fi&&(fi.onchange=()=>{const file=fi.files[0];if(!file)return;
+    if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){toast('Tiene que ser un PDF');return}
+    if(file.size>4.2e6){toast('Pesa más de 4 MB: subilo a Drive y elegí “Link de Drive”');return}
+    const rd=new FileReader();rd.onload=()=>{keep();S.open.mtpdf={name:file.name,data:String(rd.result).replace(/^data:[^;]*;/,'data:application/pdf;')};render()};rd.readAsDataURL(file)});
+  $('#mt-save')&&($('#mt-save').onclick=async()=>{const type=S.open.mtform,cat=S.open.mtcat||'mindset',title=$('#mt-title').value.trim(),text=$('#mt-text').value.trim();
+    let url=$('#mt-url')?$('#mt-url').value.trim():'',fname='';
+    if(!title){toast('Poné un título');return}
+    if((type==='video'||type==='link')&&!/^https?:\/\//.test(url)){toast('Pegá el link');return}
+    if(type==='text'&&!text){toast('Escribí el texto');return}
+    if(type==='pdf'){if(!S.open.mtpdf){toast('Elegí el PDF');return}
+      const btn=$('#mt-save');btn.disabled=true;btn.textContent='Subiendo PDF…';
+      try{url=(await API('file',{body:{data:S.open.mtpdf.data,name:S.open.mtpdf.name}})).url;fname=S.open.mtpdf.name}catch(e){btn.disabled=false;btn.textContent='Publicar para todos';toast(e.message);return}}
+    MT().push({id:uid(),cat,type,title,url,text,...(fname?{fname}:{}),date:new Date().toISOString().slice(0,16)});
+    S.open.mtform=null;S.open.mtpdf=null;S.open.mtdraft='';S.open.mtf=cat;save();render();toast('Publicado para todos')});
+  $$('[data-mtx]').forEach(b=>b.onclick=()=>{if(!confirm('¿Borrar este material?'))return;const m=MT().find(x=>x.id===b.dataset.mtx);
+    if(m?.type==='pdf'){const fid=(m.url||'').split('/').pop();API('file/'+fid,{method:'DELETE'}).catch(()=>{})}
+    CT().material=MT().filter(x=>x.id!==b.dataset.mtx);save();render();toast('Borrado')});
+}
+function studentMat(s){
+  $('#app').innerHTML=`<div class="stack" style="gap:22px">${backBar('Rutina')}${secNav()}${matHTML(false)}</div>`;
+  $('#back').onclick=()=>goBack(()=>{S.stab='rutina';S.view='home'});
+  bindMat(false);
+  const last=MT().map(m=>m.date||'').sort().at(-1);
+  if(last&&(s.seen?.material||'')<last){(s.seen||(s.seen={})).material=last;save()}
+}
+function matAdmin(){
+  $('#app').innerHTML=`<div class="stack" style="gap:28px">${topSeg()}${matHTML(true)}</div>`;
+  bindSeg();bindMat(true);
 }
 
 /* --- alimentación --- */
@@ -1448,12 +1535,13 @@ function trainer(){
   if(S.view==='tpl'&&db.templates.find(t=>t.id===S.tid))return tplEdit();
   S.view==='student'&&stu()?trainerStudent():trainerList();
 }
-function topSeg(){return `<div class="seg tseg" role="tablist">${[['alumnos','Alumnos'],['summer','Summer'],['plantillas','Plantillas'],['mentalidad','Mentalidad'],['premios','Premios']].map(([k,n])=>{const c=k==='summer'?summers().filter(s=>s.summer.status==='pending').length:0;return `<button data-tt="${k}" class="${S.ttab===k?'on':''}">${n}${c?` <span class="cchip" style="background:var(--hot)">${c}</span>`:''}</button>`}).join('')}</div>`}
+function topSeg(){return `<div class="seg tseg" role="tablist">${[['alumnos','Alumnos'],['summer','Summer'],['plantillas','Plantillas'],['material','Material'],['mentalidad','Mentalidad'],['premios','Premios']].map(([k,n])=>{const c=k==='summer'?summers().filter(s=>s.summer.status==='pending').length:0;return `<button data-tt="${k}" class="${S.ttab===k?'on':''}">${n}${c?` <span class="cchip" style="background:var(--hot)">${c}</span>`:''}</button>`}).join('')}</div>`}
 function bindSeg(){$$('[data-tt]').forEach(b=>b.onclick=()=>{S.ttab=b.dataset.tt;S.view='list';render()})}
 const AIC={chat:ICON.chat,clock:ICON.clock,money:ICON.money,bolt:ICON.bolt,medal:ICON.medal};
 function trainerList(){
   if(S.ttab==='plantillas')return tplList();
   if(S.ttab==='mentalidad')return mindAdmin();
+  if(S.ttab==='material')return matAdmin();
   if(S.ttab==='premios')return rewardsAdmin();
   if(S.ttab==='summer')return summerAdmin();
   const al=alerts();
