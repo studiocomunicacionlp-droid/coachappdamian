@@ -68,6 +68,12 @@ export default async (req, context) => {
       return json({ user: publicUser(user) }, 200, { 'set-cookie': await sessionCookie(user) });
     }
     if (path === 'logout' && M === 'POST') return json({ ok: true }, 200, { 'set-cookie': clearCookie() });
+    // PDFs de "Contenido": se abren sin sesión (en iPhone el PDF se abre fuera de la app) pero el link es imposible de adivinar
+    if (seg[0] === 'file' && seg.length === 2 && /^[A-Za-z0-9_-]{20}$/.test(seg[1]) && M === 'GET') {
+      const r = await store().getWithMetadata('files/' + seg[1], { type: 'arrayBuffer' });
+      if (!r) return fail('No encontrado', 404);
+      return new Response(r.data, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${r.metadata?.name || 'archivo.pdf'}"`, 'cache-control': 'public, max-age=31536000, immutable', 'x-robots-tag': 'noindex' } });
+    }
     const pub = await summerPublic(req, seg, M);
     if (pub) return pub;
 
@@ -216,6 +222,24 @@ export default async (req, context) => {
       const r = await store().getWithMetadata(`photos/${sid}/${id}`, { type: 'arrayBuffer' });
       if (!r) return fail('No encontrada', 404);
       return new Response(r.data, { headers: { 'content-type': r.metadata?.type || 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' } });
+    }
+
+    // archivos PDF para "Contenido" (los sube el profe o la gestora; los ve cualquiera con sesión)
+    if (path === 'file' && M === 'POST') {
+      if (!profe) return fail('No autorizado', 403);
+      const b = await body(req);
+      const m = /^data:application\/pdf;base64,(.+)$/.exec(b.data || '');
+      if (!m) return fail('Tiene que ser un archivo PDF');
+      const buf = Buffer.from(m[1], 'base64');
+      if (buf.subarray(0, 5).toString() !== '%PDF-') return fail('Tiene que ser un archivo PDF');
+      if (buf.length > 4.2e6) return fail('El PDF es muy pesado (máximo 4 MB). Subilo a Drive y pegá el link.');
+      const id = crypto.randomBytes(15).toString('base64url'); // largo y al azar: el link solo lo conoce quien está en la app
+      const name = String(b.name || 'archivo.pdf').replace(/[^\w .()-]/g, '').slice(0, 80) || 'archivo.pdf';
+      await store().set('files/' + id, buf, { metadata: { type: 'application/pdf', name } });
+      return json({ url: '/api/file/' + id, id });
+    }
+    if (seg[0] === 'file' && seg.length === 2 && ID.test(seg[1])) {
+      if (M === 'DELETE') { if (!profe) return fail('No autorizado', 403); await del('files/' + seg[1]); return json({ ok: true }); }
     }
 
     // notificaciones

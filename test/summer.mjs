@@ -116,6 +116,44 @@ try {
   await shot(A, 's7c-premios');
   step('Comida se desbloquea al cumplir el primer mes; Mentalidad y el 3er premio siguen bloqueados');
 
+  // ---- Material (mindset y nutrición): el profe lo sube y lo ven todos desde el día 1 ----
+  await P.evaluate(() => { location.hash = 'material'; });
+  await P.click('#mt-new');
+  await P.click('[data-mtc="nutri"]');
+  await P.click('[data-mtk="link"]');
+  await P.fill('#mt-title', 'Qué comer antes de entrenar');
+  await P.fill('#mt-url', 'https://drive.google.com/file/d/abc123/view');
+  await P.click('#mt-save');
+  await P.getByText('Publicado para todos').waitFor();
+  await P.click('#mt-new');
+  await P.click('[data-mtc="mindset"]');
+  await P.click('[data-mtk="pdf"]');
+  await P.fill('#mt-title', 'Mindset para empezar');
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  await P.setInputFiles('#mt-file', { name: 'mindset.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await P.getByText('mindset.pdf · listo').waitFor();
+  await P.click('#mt-save');
+  await P.getByText('Abrir PDF').waitFor();
+  await shot(P, 's8-material-profe');
+  await P.evaluate(() => { location.hash = 'alumnos'; });
+  assert.equal((await api(A, 'file', { data: 'data:application/pdf;base64,' + pdf.toString('base64') })).status, 403);
+  await P.waitForTimeout(1200);
+  await A.reload();
+  await A.locator('[data-sec="material"] .ndot').waitFor();
+  await A.click('[data-sec="material"]');
+  await A.getByText('Mindset para empezar').waitFor();
+  const href = await A.locator('a.doc').first().getAttribute('href');
+  const r = await fetch(app.url + href);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  await A.click('[data-mts="nutri"]');
+  await A.getByText('Abrir en Drive').waitFor();
+  await shot(A, 's8-material-alumna');
+  await A.click('[data-sec="mente"]');
+  await A.getByText(/Mentalidad se desbloquea con 2 meses/).waitFor();
+  step('Material: profe sube link de Drive y PDF; Summer lo ve desde el día 1 (Mentalidad sigue como premio)');
+
   // ---- el profe ve todo separado y quién aceptó ----
   await P.reload();
   await P.getByText('Alumnos 0').waitFor();
