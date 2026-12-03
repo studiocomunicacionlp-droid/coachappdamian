@@ -120,12 +120,14 @@ try {
   await A.getByText('Objetivo:').waitFor();
   await A.getByText(/Calentamiento 5 min/).waitFor();
   assert.equal(await A.locator('.wodex').count(), 0);
+  assert.equal(await A.locator('a.vid[href*="results?search_query"]').count(), 0, 'cada ejercicio tiene su video');
   await shot(A, 'h5-dia1-fuerza');
   await A.click('#back');
 
   // día 3: WOD A + circuito de core, con cronómetro y resultado
   await A.locator('.dayrow[data-d="2"]').click();
   await A.getByText('WOD A · EMOM 8 min').waitFor();
+  assert.equal(await A.locator('.wmoves a[href*="watch?v="]').count() >= 2, true, 'el WOD trae videos de sus movimientos');
   const wod = A.locator('.wodex').first();
   await wod.locator('[data-wt]').click();
   await A.locator('#wt.show').waitFor();
