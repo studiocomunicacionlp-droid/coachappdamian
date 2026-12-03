@@ -128,7 +128,8 @@ h1,h2,h3{font-family:var(--disp);font-weight:900;text-transform:uppercase;line-h
 .ctrl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:12px}
 .sets{display:flex;gap:6px;flex-wrap:wrap}
 .set{width:44px;height:44px;border:2px solid var(--line);background:transparent;font-family:var(--disp);font-weight:900;font-size:20px;color:var(--mute);display:grid;place-items:center;transition:background .15s,border-color .15s,color .15s,transform .15s}
-.set:hover{border-color:var(--y)}
+@media (hover:hover){.set:hover{border-color:var(--y)}}
+.set{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .set.on{background:var(--y);border-color:var(--y);color:var(--ink)}
 .set.pop{animation:pop .28s ease-out}
 @keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
@@ -863,13 +864,23 @@ function totals(s){let a=0,b=0;s.plan.forEach(w=>{const t=wkStats(s,w);a+=t.a;b+
 function curWeek(s){const i=s.plan.findIndex(w=>wkStats(s,w).p<1);return i<0?s.plan.length-1:i}
 const dayDone=(s,d)=>d.exercises.length>0&&d.exercises.every(e=>isDone(s,e));
 function todayIdx(s,wi){const w=s.plan[wi];return w?w.days.findIndex(d=>!dayDone(s,d)):-1}
-function suggest(s,wi,di,name){
-  const fw=+s.plan[wi]?.from;
-  if(fw>0&&fw-1<wi){const src=s.plan[fw-1],e=src?.days[di]?.exercises.find(x=>x.name===name),l=e&&s.logs[e.id];return l&&l.kg?l.kg:null}
-  const prev=s.plan[wi-1]; if(!prev)return null;
-  const e=prev.days[di]?.exercises.find(x=>x.name===name); const l=e&&s.logs[e.id];
-  if(!l||!l.kg)return null; return isDone(s,e)?Math.round(l.kg*1.025*2)/2:l.kg;
+// último peso anotado en ese ejercicio antes de la semana wi (primero el mismo día, después cualquier día)
+function lastKg(s,wi,di,name){
+  for(const same of [true,false])for(let i=wi-1;i>=0;i--){const days=s.plan[i]?.days||[];
+    for(const d of same?[days[di]]:days)for(const e of d?.exercises||[]){const l=s.logs[e.id];if(e.name===name&&l&&l.kg)return l.kg}}
+  return null;
 }
+// peso recomendado y de dónde sale
+function suggestInfo(s,wi,di,name){
+  const fw=+s.plan[wi]?.from;
+  if(fw>0&&fw-1<wi){const src=s.plan[fw-1],e=src?.days[di]?.exercises.find(x=>x.name===name),l=e&&s.logs[e.id];
+    if(l&&l.kg)return{kg:l.kg,src:'Lo que hiciste en la semana '+fw}}
+  else{const prev=s.plan[wi-1],e=prev?.days[di]?.exercises.find(x=>x.name===name),l=e&&s.logs[e.id];
+    if(l&&l.kg)return{kg:isDone(s,e)?Math.round(l.kg*1.025*2)/2:l.kg,src:'Según tu semana anterior'}}
+  const k=lastKg(s,wi,di,name);
+  return k?{kg:k,src:'Tu último peso anotado'}:{kg:null,src:''};
+}
+const suggest=(s,wi,di,name)=>suggestInfo(s,wi,di,name).kg;
 /* récords */
 function bestBefore(s,name,wi){let b=0;s.plan.slice(0,wi).forEach(w=>w.days.forEach(d=>d.exercises.forEach(e=>{const l=s.logs[e.id];if(e.name===name&&l&&l.kg&&isDone(s,e))b=Math.max(b,l.kg)})));return b}
 function isPR(s,wi,e){const l=s.logs[e.id];return !!(l&&l.pr&&isDone(s,e))}
@@ -1086,6 +1097,8 @@ function studentHome(){
 }
 function threadHTML(l,me){return (l.msgs||[]).map(m=>`<div class="bub ${m.from===me?'me':'them'}"><span class="who">${m.from==='profe'?'Profe':'Alumno'}</span>${esc(m.text)}<small>${fdate(m.ts)}</small></div>`).join('')}
 const RPE_TXT=v=>v<=3?'Fácil':v<=6?'Moderado':v<=8?'Duro':'Al máximo';
+const setTap={k:'',t:0};
+const recW=e=>parseFloat(String(e.weight||'').replace(',','.'));
 function studentDay(){
   const s=stu(),w=s.plan[S.week],d=w.days[S.day],dn=dayDone(s,d),rk=S.week+'-'+S.day,rv=s.rpe?.[rk];
   // marcar respuestas del profe como leídas al abrir el día
@@ -1106,8 +1119,8 @@ function studentDay(){
         ${open?`<div class="thread">${threadHTML(l,'alumno')}</div><div class="compose"><textarea id="m-${e.id}" rows="1" placeholder="Contale al profe cómo te fue…" aria-label="Comentario para el profe"></textarea><button class="btn y sm" data-send="${e.id}" aria-label="Enviar">${ICON.send}Enviar</button></div>`:''}</article>`}
       if(e.run){const ok=isDone(s,e);return `<article class="ex runex ${ok?'done':''}" id="ex-${e.id}"><div class="ex-top"><span class="th runic">${ICON.run}</span><div style="min-width:0;flex:1"><h3 class="ex-name">Running</h3>${ok?'<div class="ex-rx"><span class="pill ok">✓ Hecho</span></div>':''}</div></div>
         <div class="runtxt">${nl(e.text||'Tu profe todavía no cargó el detalle.')}</div>
-        <button class="btn ${ok?'':'y'} set" data-id="${e.id}" data-k="0" style="width:auto;height:auto;border-radius:999px;align-self:flex-start;font-family:var(--body);font-size:15px;padding:12px 20px" aria-pressed="${ok}">${ok?'✓ Hecho · tocá para desmarcar':'Marcar como hecho'}</button></article>`}const l=s.logs[e.id]||{},sets=l.sets||[],sg=suggest(s,S.week,S.day,e.name),ok=isDone(s,e);
-      const tw=parseFloat(String(e.weight||'').replace(',','.')),rec=!isNaN(tw)?tw:sg,src=!isNaN(tw)?'Indicado por tu profe':sg!=null?(+w.from>0?'Lo que hiciste en la semana '+w.from:'Según tu semana anterior'):'';
+        <button class="btn ${ok?'':'y'} set" data-id="${e.id}" data-k="0" style="width:auto;height:auto;border-radius:999px;align-self:flex-start;font-family:var(--body);font-size:15px;padding:12px 20px" aria-pressed="${ok}">${ok?'✓ Hecho · tocá para desmarcar':'Marcar como hecho'}</button></article>`}const l=s.logs[e.id]||{},sets=l.sets||[],si=suggestInfo(s,S.week,S.day,e.name),sg=si.kg,ok=isDone(s,e);
+      const tw=recW(e),rec=!isNaN(tw)?tw:sg,src=!isNaN(tw)?'Indicado por tu profe':si.src;
       const nDone=Array.from({length:e.sets},(_,k)=>!!sets[k]).filter(Boolean).length,pr=isPR(s,S.week,e),msgs=l.msgs||[],newP=msgs.some(m=>m.from==='profe'&&!m.seenA),open=S.open['c-'+e.id];
       return `<article class="ex ${ok?'done':''}" id="ex-${e.id}">
         <div class="ex-top"><div class="thw">${thumb(e)}<span class="ex-n">${i+1}</span></div><div style="min-width:0;flex:1"><h3 class="ex-name">${esc(e.name)}</h3>
@@ -1141,8 +1154,12 @@ function studentDay(){
   const lastSet=(e,k)=>k===e.sets-1;
   $$('.set').forEach(b=>b.onclick=()=>{
     const id=b.dataset.id,k=+b.dataset.k,e=ex(id),l=L(id);
+    const tk=id+':'+k,now=Date.now();if(setTap.k===tk&&now-setTap.t<450)return;setTap.k=tk;setTap.t=now;
     l.sets=Array.from({length:e.sets},(_,j)=>!!l.sets[j]); const was=dayDone(s,d),wasPR=isPR(s,S.week,e),wonB=wonIds(s);
     l.sets[k]=!l.sets[k];
+    // si no escribió el peso, se guarda el que tiene a la vista (lo que escribió o el recomendado)
+    if(l.sets[k]&&!e.run&&!e.wod&&l.kg==null){const inp=document.getElementById('kg-'+id),v=parseFloat(String(inp?.value||'').replace(',','.'));
+      const tw=recW(e),r=!isNaN(v)?v:!isNaN(tw)?tw:suggest(s,S.week,S.day,e.name);if(r!=null&&!isNaN(r))l.kg=r}
     S.fx=l.sets[k]?id+':'+k:null;
     if(!was&&dayDone(s,d)){S.fx='stamp';stopRest();(s.history||(s.history=[])).push({date:TODAY,w:S.week,d:S.day});toast('¡Día completo!')}
     else if(was&&!dayDone(s,d)){s.history=(s.history||[]).filter(h=>!(h.w===S.week&&h.d===S.day))}
@@ -1153,7 +1170,8 @@ function studentDay(){
     save();render();
   });
   const setKg=(id,v)=>{L(id).kg=v;save()};
-  $$('.stepper input').forEach(inp=>inp.onchange=()=>{const v=parseFloat(inp.value.replace(',','.'));setKg(inp.dataset.id,isNaN(v)?null:v);toast('Peso guardado')});
+  const kgOf=inp=>{const v=parseFloat(inp.value.replace(',','.'));return isNaN(v)?null:v};
+  $$('.stepper input').forEach(inp=>{inp.oninput=()=>setKg(inp.dataset.id,kgOf(inp));inp.onchange=()=>{setKg(inp.dataset.id,kgOf(inp));toast('Peso guardado')}});
   $$('[data-step]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,inp=document.getElementById('kg-'+id);
     let cur=parseFloat((inp.value||inp.placeholder||'').replace(',','.'));if(isNaN(cur))cur=0;
     const v=inp.value?Math.max(0,Math.round((cur+ +b.dataset.step)*2)/2):cur;inp.value=num(v);setKg(id,v)});
