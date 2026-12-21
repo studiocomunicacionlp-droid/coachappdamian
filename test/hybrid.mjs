@@ -120,7 +120,7 @@ try {
   await A.getByText('Objetivo:').waitFor();
   await A.getByText(/Calentamiento 5 min/).waitFor();
   assert.equal(await A.locator('.wodex').count(), 0);
-  assert.equal(await A.locator('a.vid[href*="results?search_query"]').count(), 0, 'cada ejercicio tiene su video');
+  assert.equal(await A.locator('.ex:not(.wodex):not(.runex) .vid').count(), await A.locator('.ex:not(.wodex):not(.runex)').count(), 'cada ejercicio tiene su video');
   await shot(A, 'h5-dia1-fuerza');
   await A.click('#back');
 

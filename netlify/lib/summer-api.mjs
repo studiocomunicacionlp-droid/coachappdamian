@@ -72,6 +72,15 @@ export async function summerPrivate(req, seg, M, user) {
     return json({ plan: PG.lib.buildPlan(cfg, () => 'p' + n++), label: PG.lib.planLabel(cfg), cardio: PG.notes(cfg) });
   }
 
+  // nombres de todos los ejercicios de Summer y Hybrid (para cargarles foto y video): /api/summer/names
+  if (seg[1] === 'names' && M === 'GET') {
+    if (!staff) return fail('No tenés permiso', 403);
+    const names = new Set();
+    Object.values(SUM.P).forEach((p) => p.days.forEach(([, list]) => list.forEach(([n]) => names.add(n))));
+    Object.values(HYB.P).forEach((p) => p.days.forEach((d) => d.ex.forEach((e) => { names.add(e.n); if (e.beg) names.add(e.beg); })));
+    return json({ names: [...names] });
+  }
+
   // aceptar, rechazar o volver a pendiente: solo profe o gestora, y queda registrado quién fue
   if (seg[1] === 'decide' && M === 'POST') {
     if (!staff) return fail('No tenés permiso', 403);
