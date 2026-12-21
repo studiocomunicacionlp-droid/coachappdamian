@@ -527,6 +527,13 @@ h1,h2,h3{font-family:var(--disp);font-weight:900;text-transform:uppercase;line-h
 .kpic{position:relative;border:0;background:transparent;padding:0;border-radius:11px;width:40px;height:40px}
 .kpic span{position:absolute;right:-5px;bottom:-5px;min-width:18px;height:18px;border-radius:999px;background:var(--bg);color:var(--mute);font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px}
 .kpic:hover .th{box-shadow:0 0 0 2px var(--y)}
+button.vid{border:0;background:transparent;padding:0;cursor:pointer;font-family:inherit}
+.kpic i.nov{position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;background:var(--hot);color:#fff;font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center}
+.mstat{font-size:13px;margin:0}.mstat.ok{color:var(--y)}.mstat.no{color:var(--hot);font-weight:600}
+.librow{display:flex;align-items:center;gap:12px;background:var(--s1);border-radius:var(--r-sm);padding:10px 12px}
+.librow .nm{flex:1;min-width:0;font-weight:600}
+.libchip{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--s2);color:var(--mute);white-space:nowrap}
+.libchip.y{background:color-mix(in srgb,var(--y) 18%,var(--s2));color:var(--y)}.libchip.hot{background:var(--hot);color:#fff}
 .picker{background:var(--s2);border-radius:var(--r);padding:14px;margin:6px 0 8px;display:flex;flex-direction:column;gap:12px}
 .picgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
 .picgrid button{display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid transparent;background:var(--s1);border-radius:14px;padding:8px 4px;font-size:11px;color:var(--mute);line-height:1.2;text-align:center}
@@ -656,14 +663,30 @@ const VIDEOS=[[/trap bar|barra hexagonal/,'Yc78KQlzcFE'],[/peso muerto con kettl
   [/curl femoral(?! sentado)/,'6JQflLWhKfg'],[/extensi[oó]n de cu[aá]driceps/,'MyeQ1zCcfas'],[/curl (de )?b[ií]ceps/,'N5lfewEk6MM'],[/tr[ií]ceps en polea|tr[ií]ceps cuerda/,'Fv7v6IAHc0I'],[/extensi[oó]n de tr[ií]ceps/,'QgbZ8DzWOsM'],
   [/gemelos/,'1BL4681pIz4'],[/^plancha(?! lateral)/,'Bsof_3XO2Tg']];
 const vidOf=t=>{const n=String(t||'').toLowerCase();const v=VIDEOS.find(([r])=>r.test(n));return v?'https://www.youtube.com/watch?v='+v[1]:null};
-const vidUrl=e=>e.video||vidOf(e.name)||'https://www.youtube.com/results?search_query='+encodeURIComponent(e.name+' ejercicio técnica');
+/* ===== foto y video de cada ejercicio, cargados por el profe. Se guardan por nombre (content.exlib) y valen en toda la app:
+   todas las semanas, todos los alumnos, plantillas, Summer y Hybrid. Si el profe no cargó nada, se usa lo automático. ===== */
+const exKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().slice(0,80);
+const libOf=n=>(db.content?.exlib||{})[exKey(n)]||{};
+function setLib(n,patch){const c=CT(),lib=c.exlib||(c.exlib={}),k=exKey(n);if(!k)return;const v={...(lib[k]||{}),...patch,name:String(n).trim()};
+  Object.keys(v).forEach(x=>{if(v[x]===''||v[x]==null)delete v[x]});if(!v.pic&&!v.video)delete lib[k];else lib[k]=v}
+// video de "Ver cómo se hace": el que cargó el profe, si no el automático. Si no hay ninguno, no se muestra el botón.
+const vidSrc=e=>libOf(e.name).video?'profe':e.video?'profe':vidOf(e.name)?'auto':null;
+const vidUrl=e=>libOf(e.name).video||e.video||vidOf(e.name)||null;
+function vidBtn(e){const u=vidUrl(e);if(!u)return '';const id=ytId(u),on=S.open['v-'+e.id];
+  return id?`<button class="vid" data-vid="${e.id}" aria-expanded="${!!on}" aria-label="Ver cómo se hace ${esc(e.name)}">${on?ICON.x:ICON.play}<span>${on?'Cerrar<br>video':'Ver cómo<br>se hace'}</span></button>`
+    :`<a class="vid" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Ver cómo se hace ${esc(e.name)}">${ICON.play}<span>Ver cómo<br>se hace</span></a>`}
+function vidBox(e){if(!S.open['v-'+e.id])return '';const id=ytId(vidUrl(e));if(!id)return '';
+  return `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(e.name)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-vid]');if(!b)return;const k='v-'+b.dataset.vid;S.open[k]=!S.open[k];render()});
+const okYT=u=>/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(u)&&!!ytId(u);
 // movimientos de un WOD con su video (para "Ver cómo se hace" dentro de la tarjeta)
 const WOD_MOVES=[['Kettlebell deadlift',/kettlebell deadlift/],['Kettlebell swing',/swing/],['Step-up',/step-up/],['Goblet squat',/goblet/],['Push-up',/push-up/],['Remo (máquina)',/calor[ií]as de remo|m de remo|remo:|bicicleta o remo|^remo/m],['Thruster',/thruster/],['Zancada inversa',/zancadas? invers/],['Farmer carry',/farmer/],['Dead bug',/dead bug/],['Burpee',/burpee/],['Bird dog',/bird dog/],['Romanian deadlift',/romanian deadlift/],['Snatch',/snatch/],['Push press',/push press/]];
-function wodMoves(e){const t=String(e.text||'').toLowerCase();return WOD_MOVES.filter(([,r])=>r.test(t)).map(([n])=>({n,u:vidOf(n)})).filter(x=>x.u)}
+function wodMoves(e){const t=String(e.text||'').toLowerCase();return WOD_MOVES.filter(([,r])=>r.test(t)).map(([n])=>({n,u:libOf(n).video||vidOf(n)})).filter(x=>x.u)}
 function thumb(e,cls=''){
   if(e.wod)return `<span class="th ${cls} none runic" aria-hidden="true">${ICON.bolt}</span>`;
-  if(e.pic&&e.pic.startsWith('data:'))return `<span class="th ${cls}"><img src="${e.pic}" alt="" loading="lazy" decoding="async"></span>`;
-  const k=picKey(e);
+  const lp=libOf(e.name).pic,pic=lp||e.pic;
+  if(pic&&pic.startsWith('data:'))return `<span class="th ${cls}"><img src="${pic}" alt="" loading="lazy" decoding="async"></span>`;
+  const k=lp&&PHOTOS[lp]?lp:picKey(e);
   if(!k)return `<span class="th ${cls} none" aria-hidden="true">${esc((e.name||'?').trim()[0]||'?').toUpperCase()}</span>`;
   return `<span class="th ${cls}"><img src="img/${k}.webp" alt="${esc(PHOTOS[k])}" width="128" height="128" loading="lazy" decoding="async"></span>`;
 }
@@ -1142,7 +1165,8 @@ function studentDay(){
       return `<article class="ex ${ok?'done':''}" id="ex-${e.id}">
         <div class="ex-top"><div class="thw">${thumb(e)}<span class="ex-n">${i+1}</span></div><div style="min-width:0;flex:1"><h3 class="ex-name">${esc(e.name)}</h3>
           <div class="ex-rx"><span class="pill">${e.sets} series</span><span class="pill">${esc(e.reps)} reps</span>${ok?'<span class="pill ok">✓ Hecho</span>':''}${pr?`<span class="pr ${S.fxPR===e.id?'in':''}">${ICON.medal}Récord personal</span>`:''}</div></div>
-          <a class="vid" href="${esc(vidUrl(e))}" target="_blank" rel="noopener" aria-label="Ver cómo se hace ${esc(e.name)}">${ICON.play}<span>Ver cómo<br>se hace</span></a></div>
+          ${vidBtn(e)}</div>
+        ${vidBox(e)}
         ${e.notes?`<div class="tip">${ICON.info}<span>${esc(e.notes)}</span></div>`:''}
         <div class="weights">
           <div class="rec ${rec!=null?'':'none'}"><div class="rec-l">Peso recomendado</div>${rec!=null?`<div class="rec-v">${num(rec)}<small>kg</small></div><div class="rec-s">${src}</div>`:`<div class="rec-s" style="margin-top:6px">Primera vez: elegí un peso que te deje hacer las ${esc(e.reps)} reps con buena técnica.</div>`}</div>
@@ -1342,7 +1366,7 @@ function hashFor(){
   if(S.role==='alumno'){if(S.stab==='prog')return 'progreso';if(S.stab==='med')return 'medidas';if(S.stab==='comida')return 'comida';if(S.stab==='mente')return 'mentalidad';if(S.stab==='premios')return 'premios';if(S.stab==='material')return 'material';return S.view==='day'?`dia-${S.week+1}-${S.day+1}`:'rutina'}
   if(S.view==='tpl')return 'plantilla-'+S.tid;
   if(S.view==='student')return `alumno-${S.sid}-${S.tab}`;
-  return ['plantillas','mentalidad','material','premios','summer','hybrid'].includes(S.ttab)?S.ttab:'alumnos';
+  return ['plantillas','ejercicios','mentalidad','material','premios','summer','hybrid'].includes(S.ttab)?S.ttab:'alumnos';
 }
 function applyHash(h){
   let m;
@@ -1353,7 +1377,7 @@ function applyHash(h){
     if((m=h.match(/^dia-(\d+)-(\d+)$/))){S.week=Math.max(0,Math.min(+m[1]-1,s.plan.length-1));S.day=Math.max(0,Math.min(+m[2]-1,s.plan[S.week].days.length-1));S.view='day'}
     return}
   S.role='profe';
-  if(['alumnos','plantillas','mentalidad','material','premios','summer','hybrid'].includes(h)){S.view='list';S.ttab=h;return}
+  if(['alumnos','plantillas','ejercicios','mentalidad','material','premios','summer','hybrid'].includes(h)){S.view='list';S.ttab=h;return}
   if((m=h.match(/^alumno-([A-Za-z0-9_-]+)-(plan|comida|prog|med|pagos|data)$/))&&db.students.find(x=>x.id===m[1])){const was=S.sid;S.view='student';S.sid=m[1];S.tab=m[2];if(was!==m[1]){S.week=curWeek(stu());S.day=0}return}
   if((m=h.match(/^plantilla-([A-Za-z0-9_-]+)$/))&&db.templates.find(x=>x.id===m[1])){S.view='tpl';S.tid=m[1];return}
   S.view='list';S.ttab='alumnos';
@@ -1631,11 +1655,12 @@ function trainer(){
   if(S.view==='tpl'&&db.templates.find(t=>t.id===S.tid))return tplEdit();
   S.view==='student'&&stu()?trainerStudent():trainerList();
 }
-function topSeg(){return `<div class="seg tseg" role="tablist">${[['alumnos','Alumnos'],['summer','Summer'],['hybrid','Hybrid'],['plantillas','Plantillas'],['material','Material'],['mentalidad','Mentalidad'],['premios','Premios']].map(([k,n])=>{const c=k==='summer'||k==='hybrid'?summers(k).filter(s=>s.summer.status==='pending').length:0;return `<button data-tt="${k}" class="${S.ttab===k?'on':''}">${n}${c?` <span class="cchip" style="background:var(--hot)">${c}</span>`:''}</button>`}).join('')}</div>`}
+function topSeg(){return `<div class="seg tseg" role="tablist">${[['alumnos','Alumnos'],['summer','Summer'],['hybrid','Hybrid'],['plantillas','Plantillas'],['ejercicios','Ejercicios'],['material','Material'],['mentalidad','Mentalidad'],['premios','Premios']].map(([k,n])=>{const c=k==='summer'||k==='hybrid'?summers(k).filter(s=>s.summer.status==='pending').length:0;return `<button data-tt="${k}" class="${S.ttab===k?'on':''}">${n}${c?` <span class="cchip" style="background:var(--hot)">${c}</span>`:''}</button>`}).join('')}</div>`}
 function bindSeg(){$$('[data-tt]').forEach(b=>b.onclick=()=>{S.ttab=b.dataset.tt;S.view='list';render()})}
 const AIC={chat:ICON.chat,clock:ICON.clock,money:ICON.money,bolt:ICON.bolt,medal:ICON.medal};
 function trainerList(){
   if(S.ttab==='plantillas')return tplList();
+  if(S.ttab==='ejercicios')return exLibAdmin();
   if(S.ttab==='mentalidad')return mindAdmin();
   if(S.ttab==='material')return matAdmin();
   if(S.ttab==='premios')return rewardsAdmin();
@@ -1744,6 +1769,51 @@ function trainerStudent(){
   $$('.tab').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;render()});
   ({plan:()=>planEditor(s,false),comida:tabFood,prog:tabProg,med:tabMed,pagos:tabPagos,data:tabData})[S.tab](s);
 }
+/* ===== panel "Foto y video" de un ejercicio (se guarda por nombre y vale en toda la app) ===== */
+function mediaPanel(name){const lb=libOf(name),src=vidSrc({name}),cur=vidUrl({name});
+  return `<div class="picker" data-media="${esc(name)}"><div class="row sp"><b>Foto y video de ${esc(name)}</b><button class="btn sm ghost" data-pkclose>Listo</button></div>
+    <p class="mute" style="margin:0;font-size:13px">Se usa en toda la app: todas las semanas, todos los alumnos, plantillas, Summer y Hybrid que tengan «${esc(name)}».</p>
+    <div class="field" style="flex:none"><label>Video de YouTube (botón “Ver cómo se hace”)</label>
+      <div class="row" style="flex-wrap:nowrap;gap:6px"><input data-murl inputmode="url" placeholder="Pegá el link: https://youtube.com/..." value="${esc(lb.video||'')}" style="flex:1;min-width:0"><button class="btn y sm" data-msave>Guardar</button>${lb.video?'<button class="btn sm ghost" data-mdel>Quitar</button>':''}</div></div>
+    <p class="mstat ${src?'ok':'no'}">${src==='profe'?'✓ El alumno ve tu video.':src==='auto'?'Ahora usa un video automático. Pegá tu link para reemplazarlo.':'⚠ Falta el video: pegá el link para que el alumno vea cómo se hace.'}${cur?` <a href="${esc(cur)}" target="_blank" rel="noopener" style="color:inherit">Probar video</a>`:''}</p>
+    <b style="font-size:14px">Foto</b>
+    <div class="picgrid">${Object.entries(PHOTOS).map(([k,pp])=>`<button data-mpick="${k}" class="${lb.pic===k||(!lb.pic&&picKey({name})===k)?'on':''}" title="${pp}">${thumb({pic:k},'md')}<span>${pp}</span></button>`).join('')}</div>
+    <div class="row"><label class="filein" style="flex:1">${lb.pic&&lb.pic.startsWith('data:')?`<img src="${lb.pic}" alt="" style="width:44px;height:44px">`:ICON.cam}<span>${lb.pic&&lb.pic.startsWith('data:')?'Tu foto. Tocá para cambiarla':'Subir foto propia (se achica sola)'}</span><input data-mfile type="file" accept="image/*"></label><button class="btn sm" data-mpick="">Automática</button></div></div>`}
+// recorre todos los ejercicios con ese nombre (alumnos y plantillas)
+function eachEx(name,fn){const k=exKey(name);[...db.students,...db.templates].forEach(o=>(o.plan||[]).forEach(w=>w.days.forEach(d=>d.exercises.forEach(e=>{if(exKey(e.name)===k)fn(e)}))))}
+function bindMedia(){
+  $$('[data-pkclose]').forEach(b=>b.onclick=()=>{S.open.pk=null;S.open.lk=null;render()});
+  $$('[data-media]').forEach(box=>{const name=box.dataset.media,q=x=>box.querySelector(x);
+    box.querySelectorAll('[data-mpick]').forEach(b=>b.onclick=()=>{const k=b.dataset.mpick;setLib(name,{pic:k});if(!k)eachEx(name,e=>{if(e.pic)delete e.pic});save();render();toast(k?'Foto actualizada en toda la app':'Foto automática')});
+    const save1=()=>{const u=q('[data-murl]').value.trim();if(!u){toast('Pegá el link de YouTube');q('[data-murl]').focus();return}
+      if(!okYT(u)){toast('Ese link no es de un video de YouTube');q('[data-murl]').focus();return}
+      setLib(name,{video:u});save();render();toast('Video guardado en toda la app')};
+    q('[data-msave]').onclick=save1;q('[data-murl]').onkeydown=ev=>{if(ev.key==='Enter')save1()};
+    q('[data-mdel]')&&(q('[data-mdel]').onclick=()=>{setLib(name,{video:''});save();render();toast('Video quitado')});
+    const f=q('[data-mfile]');f.onchange=()=>{const file=f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),z=192,sc=Math.max(z/img.width,z/img.height);c.width=z;c.height=z;c.getContext('2d').drawImage(img,(z-img.width*sc)/2,(z-img.height*sc)/2,img.width*sc,img.height*sc);setLib(name,{pic:c.toDataURL('image/jpeg',.72)});save();render();toast('Foto cargada en toda la app')};img.onerror=()=>toast('No se pudo leer esa foto');img.src=rd.result};rd.readAsDataURL(file)};
+  })}
+/* ===== pestaña Ejercicios: todos los ejercicios de la app, con su foto y su video ===== */
+function exLibAdmin(){
+  if(!S.exnames&&!S.exnload){S.exnload=1;API('summer/names').then(r=>{S.exnames=r.names||[]}).catch(()=>{S.exnames=[]}).finally(()=>{S.exnload=0;if(S.ttab==='ejercicios'&&S.view==='list')render()})}
+  const m=new Map(),add=n=>{const k=exKey(n);if(k&&!m.has(k))m.set(k,String(n).trim())};
+  [...db.students,...db.templates].forEach(o=>(o.plan||[]).forEach(w=>w.days.forEach(d=>d.exercises.forEach(e=>{if(!e.wod&&!e.run)add(e.name)}))));
+  (S.exnames||[]).forEach(add);WOD_MOVES.forEach(([n])=>add(n));Object.values(CT().exlib||{}).forEach(x=>x.name&&add(x.name));
+  const list=[...m.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es')),miss=list.filter(([,n])=>!vidUrl({name:n})).length,only=S.exmiss&&miss;
+  $('#app').innerHTML=`<div class="stack" style="gap:22px">
+    ${topSeg()}
+    <div class="stack" style="gap:8px"><span class="lbl y">Panel del profesor</span><h1 style="font-size:clamp(44px,8vw,80px)">Ejercicios <span class="mute">${list.length}</span></h1>
+      <p class="mute" style="margin:0">Cargá la foto y el video de YouTube de cada ejercicio una sola vez: se usan en toda la app (todos los alumnos, todas las semanas, plantillas, Summer y Hybrid). El video es el que ve el alumno al tocar “Ver cómo se hace”.</p></div>
+    <div class="row"><input id="exq" placeholder="Buscar ejercicio…" value="${esc(S.exq||'')}" style="flex:1;min-width:180px">${miss?`<button class="btn sm ${only?'y':''}" id="exmiss">${only?'Ver todos':`Ver los ${miss} sin video`}</button>`:'<span class="libchip y">✓ Todos tienen video</span>'}</div>
+    <div class="stack" style="gap:6px" id="exlist">${list.filter(([,n])=>!only||!vidUrl({name:n})).map(([k,n])=>{const src=vidSrc({name:n});return `<div class="librow" data-lq="${esc(k)}">${thumb({name:n},'md')}<span class="nm">${esc(n)}</span>
+      <span class="libchip ${src==='profe'?'y':src?'':'hot'}">${src==='profe'?'Tu video':src?'Video automático':'Falta video'}</span><button class="btn sm" data-lk="${esc(k)}">${S.open.lk===k?'Cerrar':'Foto y video'}</button></div>${S.open.lk===k?mediaPanel(n):''}`}).join('')}</div>
+    ${S.exnload?'<p class="mute">Cargando ejercicios de Summer y Hybrid…</p>':''}
+  </div>`;
+  bindSeg();bindMedia();
+  const fq=()=>{const v=exKey($('#exq').value);S.exq=$('#exq').value;$$('#exlist .librow').forEach(r=>r.hidden=!!v&&!r.dataset.lq.includes(v))};
+  $('#exq').oninput=fq;fq();
+  $('#exmiss')&&($('#exmiss').onclick=()=>{S.exmiss=!S.exmiss;render()});
+  $$('[data-lk]').forEach(b=>b.onclick=()=>{S.open.lk=S.open.lk===b.dataset.lk?null:b.dataset.lk;render();document.querySelector('[data-media] [data-murl]')?.focus({preventScroll:true})});
+}
 function planEditor(s,isTpl){
   const w=s.plan[S.week],d=w.days[S.day];
   const vol=w.days.reduce((a,dd)=>a+dd.exercises.reduce((b,e)=>b+e.sets*(parseInt(e.reps)||0),0),0);
@@ -1760,7 +1830,7 @@ function planEditor(s,isTpl){
     <div>
       <div class="edhead lbl"><span>#</span><span>Ejercicio</span><span style="text-align:center">Series</span><span style="text-align:center">Reps</span><span style="text-align:center">Kg indic.</span><span style="text-align:center">Vol.</span><span>Indicaciones</span><span>${isTpl?'':'Alumno'}</span><span></span></div>
       ${d.exercises.length?d.exercises.map((e,i)=>{if(e.wod){const l=s.logs?.[e.id]||{};return `<div class="edrow runrow" data-id="${e.id}"><span class="runb">${ICON.bolt}<b>${esc(e.name)}</b>${!isTpl&&isDone(s,e)?' <span class="yes">✓ hecho</span>':''}${!isTpl&&l.res?` <span class="mute">· resultado: ${esc(l.res)}</span>`:''}</span><textarea data-f="text" rows="4" aria-label="${esc(e.name)}">${esc(e.text||'')}</textarea><span class="acts"><button data-up="${i}" aria-label="Subir">${ICON.up}</button><button class="x" data-del="${i}" aria-label="Quitar">${ICON.x}</button></span></div>`}if(e.run)return `<div class="edrow runrow" data-id="${e.id}"><span class="runb">${ICON.run}<b>Running</b>${!isTpl&&isDone(s,e)?' <span class="yes">✓ hecho</span>':''}</span><textarea data-f="text" rows="4" placeholder="Ej:&#10;Entrada en calor 10 min&#10;10 × (1 min rápido / 1 min suave)&#10;Cierre 5 min caminando" aria-label="Running">${esc(e.text||'')}</textarea><span class="acts"><button data-up="${i}" aria-label="Subir">${ICON.up}</button><button class="x" data-del="${i}" aria-label="Quitar">${ICON.x}</button></span></div>`;const l=s.logs[e.id]||{},ok=isDone(s,e),n=(l.sets||[]).filter(Boolean).length,mc=(l.msgs||[]).length,nu=(l.msgs||[]).some(m=>m.from==='alumno'&&!m.seen);return `<div class="edrow ${S.fx===e.id?'new':''}" data-id="${e.id}">
-        <button class="kpic" data-pk="${e.id}" aria-label="Cambiar miniatura de ${esc(e.name)}" title="Cambiar miniatura">${thumb(e,'md')}<span>${i+1}</span></button>
+        <button class="kpic" data-pk="${e.id}" aria-label="Foto y video de ${esc(e.name)}" title="Foto y video">${thumb(e,'md')}<span>${i+1}</span>${vidUrl(e)?'':'<i class="nov" title="Falta el video">!</i>'}</button>
         <input class="name" id="n-${e.id}" data-f="name" value="${esc(e.name)}" aria-label="Ejercicio">
         <label class="nf"><small>Series</small><input class="n" id="s-${e.id}" data-f="sets" inputmode="numeric" value="${esc(e.sets)}" aria-label="Series"></label>
         <label class="nf"><small>Reps</small><input class="n" id="r-${e.id}" data-f="reps" value="${esc(e.reps)}" aria-label="Repeticiones"></label>
@@ -1769,9 +1839,7 @@ function planEditor(s,isTpl){
         <input class="tip" id="o-${e.id}" data-f="notes" value="${esc(e.notes)}" placeholder="Tempo, descanso, técnica…" aria-label="Indicaciones">
         <span class="alog">${isTpl?'':`${ok?'<span class="yes">✓</span>':`<span class="mute">${n}/${e.sets}</span>`} ${l.kg?num(l.kg)+' kg':''}${isPR(s,S.week,e)?` <span class="yes" title="Récord personal">${ICON.medal}</span>`:''}${mc?`<button class="cchip" data-gc="1" style="${nu?'':'background:var(--s2);color:var(--fg)'}" aria-label="Ver comentarios">${ICON.chat}${mc}</button>`:''}`}</span>
         <span class="acts"><button data-up="${i}" aria-label="Subir">${ICON.up}</button><button class="x" data-del="${i}" aria-label="Quitar ejercicio">${ICON.x}</button></span>
-      </div>${S.open.pk===e.id?`<div class="picker"><div class="row sp"><b>Miniatura de ${esc(e.name)}</b><button class="btn sm ghost" data-pkclose>Listo</button></div>
-        <div class="picgrid">${Object.entries(PHOTOS).map(([k,pp])=>`<button data-pick="${k}" class="${picKey(e)===k&&!(e.pic||'').startsWith('data:')?'on':''}" title="${pp}">${thumb({pic:k},'md')}<span>${pp}</span></button>`).join('')}</div>
-        <div class="row"><label class="filein" for="pk-file" style="flex:1">${ICON.cam}<span>Subir foto propia (se achica sola)</span><input id="pk-file" type="file" accept="image/*"></label><button class="btn sm" data-pick="">Automática</button></div></div>`:''}`}).join(''):`<p class="mute" style="padding:18px 8px;margin:0">Este día no tiene ejercicios todavía.</p>`}
+      </div>${S.open.pk===e.id?mediaPanel(e.name):''}`}).join(''):`<p class="mute" style="padding:18px 8px;margin:0">Este día no tiene ejercicios todavía.</p>`}
     </div>
     <div class="row"><button class="btn y" id="addEx">${ICON.plus}Añadir ejercicio</button><button class="btn" id="addRun">${ICON.run}Añadir running</button><span class="mute" style="font-size:13px">${isTpl?'Se guarda solo. Los alumnos nuevos arrancan con esta versión.':'Se guarda solo. El alumno ve los cambios al instante.'}</span></div>
   </div>`;
@@ -1790,14 +1858,12 @@ function planEditor(s,isTpl){
   $('#addEx').onclick=()=>{const e={id:uid(),name:'Nuevo ejercicio',sets:3,reps:'12',weight:'',notes:''};d.exercises.push(e);save();S.fx=e.id;render();const el=document.getElementById('n-'+e.id);el&&(el.focus(),el.select())};
   $('#addRun').onclick=()=>{const e={id:uid(),name:'Running',run:true,text:'',sets:1,reps:'',weight:'',notes:''};d.exercises.push(e);save();S.fx=e.id;render();document.querySelector(`[data-id="${e.id}"] textarea`)?.focus()};
   $$('.edrow textarea[data-f="text"]').forEach(t=>t.onchange=()=>{const e=d.exercises.find(x=>x.id===t.closest('.edrow').dataset.id);e.text=t.value.trim();save();render();toast('Guardado')});
-  $$('.edrow input').forEach(inp=>inp.onchange=()=>{const e=d.exercises.find(x=>x.id===inp.closest('.edrow').dataset.id);let v=inp.value.trim();if(inp.dataset.f==='sets')v=Math.max(1,parseInt(v)||1);e[inp.dataset.f]=v;save();render();toast('Guardado')});
+  $$('.edrow input').forEach(inp=>inp.onchange=()=>{const e=d.exercises.find(x=>x.id===inp.closest('.edrow').dataset.id);let v=inp.value.trim();if(inp.dataset.f==='sets')v=Math.max(1,parseInt(v)||1);e[inp.dataset.f]=v;
+    const ask=inp.dataset.f==='name'&&v&&!vidUrl(e);if(ask)S.open.pk=e.id;save();render();if(ask){toast('Ejercicio nuevo: pegá el link de YouTube para “Ver cómo se hace”');document.querySelector('[data-murl]')?.focus()}else toast('Guardado')});
   $$('[data-del]').forEach(b=>b.onclick=()=>{d.exercises.splice(+b.dataset.del,1);save();render();toast('Ejercicio quitado')});
   $$('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[d.exercises[i-1],d.exercises[i]]=[d.exercises[i],d.exercises[i-1]];S.fx=d.exercises[i-1].id;save();render()}});
   $$('[data-pk]').forEach(b=>b.onclick=()=>{S.open.pk=S.open.pk===b.dataset.pk?null:b.dataset.pk;render()});
-  const pke=()=>d.exercises.find(x=>x.id===S.open.pk);
-  $('[data-pkclose]')&&($('[data-pkclose]').onclick=()=>{S.open.pk=null;render()});
-  $$('[data-pick]').forEach(b=>b.onclick=()=>{const e=pke();if(!e)return;e.pic=b.dataset.pick||'';save();render();toast('Miniatura actualizada')});
-  const pf=$('#pk-file');pf&&(pf.onchange=()=>{const file=pf.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),z=128,sc=Math.max(z/img.width,z/img.height);c.width=z;c.height=z;c.getContext('2d').drawImage(img,(z-img.width*sc)/2,(z-img.height*sc)/2,img.width*sc,img.height*sc);const e=pke();e.pic=c.toDataURL('image/jpeg',.7);save();render();toast('Foto cargada')};img.src=rd.result};rd.readAsDataURL(file)});
+  bindMedia();
   $$('[data-gc]').forEach(b=>b.onclick=()=>{S.tab='prog';render();setTimeout(()=>$('#comments')?.scrollIntoView(),30)});
 }
 function spark(vals){
